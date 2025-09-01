@@ -1,0 +1,85 @@
+const express = require('express');
+const multer = require('multer');
+const axios = require('axios');
+const FormData = require('form-data');
+const fs = require('fs');
+const path = require('path');
+
+const app = express();
+const port = process.env.PORT || 3000;
+
+// Middleware
+app.use(express.json());
+app.use(express.static('public'));
+
+// Configure multer for file uploads
+const upload = multer({ dest: 'uploads/' });
+
+// OpenAI API configuration
+const OPENAI_API_KEY = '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';
+const OPENAI_API_URL = 'https://api.openai.com/v1/images/generations';
+
+// Endpoint for image generation
+app.post('/api/generate-image', upload.single('image'), async (req, res) => {
+  try {
+    const { prompt, ratio, style } = req.body;
+    const imageFile = req.file;
+
+    if (!imageFile) {
+      return res.status(400).json({ error: 'No image file provided' });
+    }
+
+    // Determine size based on ratio
+    let size;
+    switch (ratio) {
+      case '9:16': size = '512x896'; break;
+      case '16:9': size = '896x512'; break;
+      case '1:1': size = '1024x1024'; break;
+      case '4:3': size = '1024x768'; break;
+      default: size = '1024x1024';
+    }
+
+    // Enhance prompt with style information
+    let enhancedPrompt = prompt;
+    switch (style) {
+      case 'realistic': enhancedPrompt += ', realistic photography, high detail'; break;
+      case 'professional': enhancedPrompt += ', professional product shot, studio lighting'; break;
+      case 'lifestyle': enhancedPrompt += ', lifestyle scene, natural environment'; break;
+      case 'ecommerce': enhancedPrompt += ', clean white background, ecommerce style'; break;
+      case 'creative': enhancedPrompt += ', creative interpretation, artistic'; break;
+    }
+
+    // For OpenAI's DALL-E, we would typically use the images generations endpoint
+    // Note: The current DALL-E API doesn't support image inputs directly, so you might need
+    // to use a different approach or wait for future API updates
+
+    // This is a placeholder for the API call
+    const response = await axios.post(OPENAI_API_URL, {
+      prompt: enhancedPrompt,
+      n: 1,
+      size: size,
+      // Additional parameters as needed
+    }, {
+      headers: {
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    // For now, we'll return a mock response
+    // In a real implementation, you would process the OpenAI response
+    const imageUrl = response.data.data[0].url;
+
+    // Clean up uploaded file
+    fs.unlinkSync(imageFile.path);
+
+    res.json({ imageUrl });
+  } catch (error) {
+    console.error('Error generating image:', error);
+    res.status(500).json({ error: 'Failed to generate image' });
+  }
+});
+
+app.listen(port, () => {
+  console.log(`Server running on port ${port}`);
+});
